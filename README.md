@@ -1,4 +1,4 @@
-# AIダーツ 紹介ページ
+# ハヤトの顔ルーレット 紹介ページ
 
 https://hideto0926.github.io/aiDarts/
 
