@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AIダーツ - コンピュータが「該当者」を割り出す抽選</title>
+<meta name="description" content="「誰にする？」はコンピュータに決めてもらおう。顔写真がスーツ姿に変身し、一致率が次々と開示される緊迫の判定ショー。飲み会の会計係や罰ゲーム、順番決めに。" />
+<meta name="keywords" content="AIダーツ, 抽選, くじ引き, ルーレット, 会計係, 罰ゲーム, 順番決め, スーツ, 判定" />
+<link rel="icon" href="assets/favicon.png" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="AIダーツ - コンピュータが「該当者」を割り出す抽選" />
+<meta property="og:description" content="写真がスーツ姿に変わる、ドキドキの判定ショー。会計係・罰ゲーム・順番決めに。" />
+<meta property="og:image" content="https://hideto0926.github.io/aiDarts/assets/og.jpg" />
+<meta property="og:url" content="https://hideto0926.github.io/aiDarts/" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #02060f;
+    --navy: #0b3350;
+    --ink: #ffffff;
+    --sub: rgba(255,255,255,.66);
+    --line: rgba(255,255,255,.12);
+    --card: rgba(255,255,255,.04);
+    --cyan: #35c8f0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "SF Pro Display", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.8;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+  .wrap { position: relative; z-index: 1; }
+  .container { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+  /* hero */
+  .hero { min-height: 100svh; display: flex; align-items: center; padding: 96px 0 72px; }
+  .hero > .container { width: 100%; }
+  .hero-inner { display: grid; gap: 22px; justify-items: start; max-width: 660px; }
+  .app-id { display: flex; align-items: center; gap: 14px; }
+  .app-id img { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .app-id .name { font-size: 12px; letter-spacing: .28em; color: var(--cyan); }
+  .hero .lead, .hero .lead-sub, .hero .brand { text-shadow: 0 2px 18px rgba(2,6,15,.95), 0 0 40px rgba(2,6,15,.8); }
+  .lead { margin: 0; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; font-size: clamp(36px, 6.6vw, 72px); }
+  .lead-sub { margin: 0; font-size: clamp(17px, 2.2vw, 21px); color: var(--sub); }
+  .brand { margin: 0; font-size: 15px; color: var(--sub); letter-spacing: .08em; }
+  .brand b { color: var(--ink); font-size: 20px; letter-spacing: .2em; margin-right: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 12px; font-weight: 700; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--cyan); color: var(--cyan); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .btn { display: inline-flex; align-items: center; text-decoration: none; font-weight: 700; font-size: 15px; padding: 13px 26px; border-radius: 999px; transition: background .2s, transform .2s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-soon { background: var(--cyan); color: #02060f; letter-spacing: .18em; }
+  .btn-ghost { border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+
+  section { padding: 96px 0; }
+  .eyebrow { font-size: 12px; letter-spacing: .3em; color: var(--cyan); margin: 0 0 10px; }
+  .section-title { font-size: clamp(30px, 5vw, 52px); font-weight: 800; line-height: 1.3; margin: 0 0 14px; letter-spacing: -.01em; }
+  .section-lead { color: var(--sub); margin: 0 0 40px; max-width: 36em; font-size: 17px; }
+  .center { text-align: center; }
+  .center .section-lead { margin-left: auto; margin-right: auto; }
+
+  /* video */
+  .video-frame { border-radius: 24px; overflow: hidden; border: 1px solid var(--line); background: #000; box-shadow: 0 40px 120px rgba(11,51,80,.9); }
+  .video-frame video { display: block; width: 100%; height: auto; }
+
+  /* scenes */
+  .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .scene { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; backdrop-filter: blur(12px); text-align: left; }
+  .scene .tag { font-size: 12px; letter-spacing: .25em; color: var(--cyan); }
+  .scene h3 { margin: 4px 0 4px; font-size: 19px; }
+  .scene p { margin: 0; color: var(--sub); font-size: 14px; }
+
+  /* features */
+  .features { display: grid; gap: 120px; }
+  .feature { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+  .feature:nth-child(even) .shot { order: 2; }
+  .feature .shot img { width: 100%; max-width: 340px; display: block; margin: 0 auto; border-radius: 30px; box-shadow: 0 30px 90px rgba(0,0,0,.7), 0 0 60px rgba(53,200,240,.12); border: 1px solid var(--line); }
+  .feature .num { font-size: 13px; font-weight: 700; letter-spacing: .3em; color: var(--cyan); }
+  .feature h3 { font-size: clamp(28px, 4vw, 42px); margin: 6px 0 14px; line-height: 1.3; font-weight: 800; }
+  .feature p { color: var(--sub); margin: 0; font-size: 16px; }
+  .bar { width: 72px; height: 3px; margin-top: 18px; background: linear-gradient(90deg, var(--cyan), transparent); }
+
+  /* big screen */
+  .device img { width: 100%; display: block; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 30px 90px rgba(0,0,0,.7); }
+  .device figcaption { color: var(--sub); font-size: 14px; text-align: center; margin-top: 12px; }
+  .device { margin: 0 auto; max-width: 900px; }
+
+  /* steps */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; counter-reset: s; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
+  .step::before { counter-increment: s; content: "0" counter(s); display: block; font-size: 13px; letter-spacing: .25em; color: var(--cyan); margin-bottom: 8px; }
+  .step h3 { margin: 0 0 4px; font-size: 17px; }
+  .step p { margin: 0; color: var(--sub); font-size: 14px; }
+
+  .closing { padding: 140px 0; }
+  .closing .lead { font-size: clamp(30px, 5.4vw, 58px); }
+  .soon { display: inline-block; margin-top: 30px; padding: 10px 28px; border: 1.5px solid var(--cyan); border-radius: 999px; color: var(--cyan); font-weight: 700; letter-spacing: .3em; }
+  .note { color: var(--sub); font-size: 13px; margin-top: 28px; }
+  footer { padding: 48px 0 64px; border-top: 1px solid var(--line); color: var(--sub); font-size: 14px; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 12px; }
+
+  .reveal { opacity: 0; transform: translateY(36px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (max-width: 760px) {
+    .feature { grid-template-columns: 1fr; gap: 28px; }
+    .feature:nth-child(even) .shot { order: 0; }
+    .features { gap: 80px; }
+    section { padding: 72px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="app-id">
+        <img src="assets/icon.png" alt="AIダーツのアイコン" width="72" height="72" />
+        <span class="name mono">AI DARTS · COMPUTER ANALYSIS SYSTEM</span>
+      </div>
+      <p class="lead">コンピュータが<br />「該当者」を割り出す。</p>
+      <p class="lead-sub">写真がスーツ姿に変わる、ドキドキの判定ショー。</p>
+      <p class="brand"><b>AIダーツ</b>判定抽選アプリ</p>
+      <div class="chips">
+        <span class="chip">会計係</span><span class="chip">罰ゲーム</span><span class="chip">順番決め</span><span class="chip">掃除当番</span>
+      </div>
+      <div class="cta">
+        <span class="btn btn-soon mono">COMING SOON</span>
+        <a class="btn btn-ghost" href="#film">動画を見る</a>
+      </div>
+    </div>
+  </header>
+
+  <section id="film">
+    <div class="container">
+      <div class="video-frame reveal">
+        <video src="assets/header.mp4" poster="assets/header.jpg" autoplay muted loop playsinline aria-label="AIダーツの紹介動画"></video>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container center">
+      <p class="eyebrow mono reveal">WHO'S NEXT?</p>
+      <h2 class="section-title reveal">「誰にする？」を、判定ショーに。</h2>
+      <p class="section-lead reveal">いつもならジャンケンで決めるあの場面。コンピュータの解析演出で、決まる瞬間まで目が離せません。</p>
+      <div class="scenes">
+        <div class="scene reveal"><span class="tag mono">CASE 01</span><h3>飲み会の会計係</h3><p>お店を出る前に、全員でスマホをのぞき込む。</p></div>
+        <div class="scene reveal"><span class="tag mono">CASE 02</span><h3>罰ゲーム</h3><p>一致率が止まるたびに、悲鳴と歓声。</p></div>
+        <div class="scene reveal"><span class="tag mono">CASE 03</span><h3>発表の順番</h3><p>2〜9人まで。結果は一致率の順にそのまま使えます。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="container features">
+      <div class="feature reveal">
+        <div class="shot"><img src="assets/shot01.jpg" alt="一致率がいちばん高い人に MATCH の印が付いた判定画面" loading="lazy" /></div>
+        <div>
+          <div class="num mono">01</div>
+          <h3>コンピュータが、<br />「該当者」を割り出す。</h3>
+          <p>顔を読み取り、一致率を計算して、ひとりの該当者を特定。全員の一致率が並ぶので、2位以下の順番もひと目で分かります。</p>
+          <div class="bar"></div>
+        </div>
+      </div>
+      <div class="feature reveal">
+        <div class="shot"><img src="assets/shot02.jpg" alt="最後の数人の一致率が同時に表示された画面" loading="lazy" /></div>
+        <div>
+          <div class="num mono">02</div>
+          <h3>最後は、<br />同時に開示。</h3>
+          <p>最後に残った2〜3人の数字は、曲がいちばん盛り上がる瞬間に同時に止まります。</p>
+          <div class="bar"></div>
+        </div>
+      </div>
+      <div class="feature reveal">
+        <div class="shot"><img src="assets/shot03.jpg" alt="ルーレットの光が1人のパネルに当たっている解析中の画面" loading="lazy" /></div>
+        <div>
+          <div class="num mono">03</div>
+          <h3>ルーレットで、<br />ドキドキ。</h3>
+          <p>光がパネルの間を渡り、止まった人から一致率が確定。低い人から順に数字が止まっていきます。</p>
+          <div class="bar"></div>
+        </div>
+      </div>
+      <div class="feature reveal">
+        <div class="shot"><img src="assets/shot04.jpg" alt="スーツ姿の顔写真が並ぶメンバー登録画面" loading="lazy" /></div>
+        <div>
+          <div class="num mono">04</div>
+          <h3>写真が、<br />スーツ姿に変身。</h3>
+          <p>写真を選ぶだけで顔を自動で切り抜き、証明写真のようなスーツ姿に。集合写真なら、写っている全員をまとめて登録できます。</p>
+          <div class="bar"></div>
+        </div>
+      </div>
+      <div class="feature reveal">
+        <div class="shot"><img src="assets/shot05.jpg" alt="顔に走査線と枠が重なった解析画面" loading="lazy" /></div>
+        <div>
+          <div class="num mono">05</div>
+          <h3>本格的な、<br />解析演出。</h3>
+          <p>走査線、流れるログ、漂う光の雲。判定までの時間は 10秒から30秒まで選べて、演出は音楽に合わせて進みます。</p>
+          <div class="bar"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container center">
+      <p class="eyebrow mono reveal">BIG SCREEN</p>
+      <h2 class="section-title reveal">開けば、みんなで見やすい。</h2>
+      <p class="section-lead reveal">iPhone Duo を開いた大きな画面なら、全員のパネルがゆったり並びます。</p>
+      <figure class="device reveal"><img src="assets/duo01.jpg" alt="開いた iPhone Duo で判定結果を表示した画面" loading="lazy" /><figcaption>iPhone Duo</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <p class="eyebrow mono reveal">HOW IT WORKS</p>
+      <h2 class="section-title reveal">使い方は4ステップ</h2>
+      <div class="steps">
+        <div class="step reveal"><h3>メンバーを登録</h3><p>写真を選ぶか、その場で撮影。2〜9人まで。</p></div>
+        <div class="step reveal"><h3>「判定」をタップ</h3><p>判定までの時間は 10〜30秒から選べます。</p></div>
+        <div class="step reveal"><h3>解析を見守る</h3><p>一致率の低い人から順に数字が止まります。</p></div>
+        <div class="step reveal"><h3>該当者を特定</h3><p>一致率がいちばん高い人が「該当者」です。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="container center">
+      <p class="brand reveal"><b>AIダーツ</b>判定抽選アプリ</p>
+      <p class="lead reveal">次の「該当者」は、<br />誰だ。</p>
+      <span class="soon mono reveal">COMING SOON</span>
+      <p class="note reveal">判定の結果はランダムです。顔の読み取りや一致率は、盛り上げるための演出です。<br />写真の処理はすべて端末の中で行い、外部に送信することはありません。</p>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <nav>
+        <a href="privacy.html">プライバシーポリシー</a>
+        <a href="https://hideto0926.github.io/">ほかのアプリ</a>
+      </nav>
+      <div>&copy; 2026 hideto</div>
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  // スクロールで要素をゆっくり出す
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // three.js：アプリと同じ青い光の雲の中を、スーツ姿のパネルが漂い、ルーレットの光が渡っていく
+  if (!window.THREE) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canvas = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x02060f);
+  scene.fog = new THREE.Fog(0x02060f, 10, 24);
+  const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
+  camera.position.set(0, 0, 12);
+
+  // 光の粒の雲（中心ほど白く、外ほど青い）
+  function dot() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(160,220,255,.6)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  const tex = dot();
+  const N = 1400, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, rr = Math.pow(Math.random(), .7) * 7;
+    pos[i*3] = 3 + Math.cos(a) * rr * 1.4; pos[i*3+1] = Math.sin(a) * rr * .8; pos[i*3+2] = -4 - Math.random() * 6;
+    const w = Math.max(0, 1 - rr / 5);
+    col[i*3] = .15 + .85 * w; col[i*3+1] = .45 + .55 * w; col[i*3+2] = 1;
+  }
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const cloud = new THREE.Points(cg, new THREE.PointsMaterial({ size: .22, map: tex, vertexColors: true, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(cloud);
+
+  // モヤ（大きくぼけた光）
+  const haze = [];
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: i % 3 ? 0x1e5fd8 : 0x7fc8ff, transparent: true, opacity: .10, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.userData = { a: Math.random() * 6.28, r: 2 + Math.random() * 4, sp: .04 + Math.random() * .06, k: 7 + Math.random() * 6 };
+    scene.add(s); haze.push(s);
+  }
+
+  // スーツ姿のパネル（名前と顔はサンプル）
+  const loader = new THREE.TextureLoader();
+  const slots = [[-5.2, 2.4, -2.5], [-3.0, -1.6, -1.2], [4.6, 2.6, -3.2], [6.0, -1.4, -2.2], [-6.6, -0.4, -5], [1.6, -3.4, -4.4]];
+  const panels = [];
+  slots.forEach((p, i) => {
+    const g = new THREE.Group(), W = 1.5, H = 2;
+    const m = new THREE.MeshBasicMaterial({ map: loader.load('assets/p' + (i + 1) + '.jpg'), transparent: true, opacity: .8 });
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(W, H), m));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W * 1.04, H * 1.04)),
+      new THREE.LineBasicMaterial({ color: 0x35c8f0, transparent: true, opacity: .35 }));
+    edge.position.z = .01; g.add(edge);
+    g.userData = { base: p, ph: i * 1.7, edge };
+    scene.add(g); panels.push(g);
+  });
+
+  let mx = 0, my = 0, sy = 0;
+  addEventListener('pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
+  addEventListener('scroll', () => { sy = scrollY; }, { passive: true });
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    camera.position.z = w < 760 ? 17 : 12;
+  }
+  addEventListener('resize', resize); resize();
+
+  const clock = new THREE.Clock();
+  function tick() {
+    const t = clock.getElapsedTime() * (reduce ? 0 : 1);
+    const fade = Math.max(.25, 1 - sy / (innerHeight * 1.2)) * (innerWidth < 760 ? .5 : 1);
+    // ルーレット：拍（0.5秒）ごとに光が次のパネルへ移る
+    const hot = Math.floor(t * 2) % panels.length;
+    panels.forEach((g, i) => {
+      const [x, y, z] = g.userData.base, ph = g.userData.ph;
+      g.position.set(x + Math.sin(t * .17 + ph) * .3, y + Math.sin(t * .23 + ph) * .25 + sy * .0015 * (i % 3 + 1), z);
+      g.rotation.y = Math.sin(t * .14 + ph) * .3 - (x > 0 ? .3 : -.3);
+      g.rotation.x = Math.cos(t * .11 + ph) * .08;
+      const on = i === hot && !reduce;
+      g.userData.edge.material.opacity += ((on ? 1 : .3) - g.userData.edge.material.opacity) * .2;
+      g.children[0].material.opacity = (on ? .95 : .6) * fade;
+    });
+    cloud.rotation.z = t * .02;
+    cloud.scale.setScalar(1 + Math.sin(t * 1.1) * .03);
+    cloud.material.opacity = .55 * Math.max(.4, fade);
+    haze.forEach((s, i) => {
+      const u = s.userData, a = u.a + t * u.sp;
+      s.position.set(3 + Math.cos(a) * u.r * 1.3, Math.sin(a * 1.3) * u.r * .6, -6);
+      s.scale.setScalar(u.k * (1 + .2 * Math.sin(t * .3 + i)));
+    });
+    camera.position.x += (mx * 1 - camera.position.x) * .04;
+    camera.position.y += (-my * .6 - camera.position.y) * .04;
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
